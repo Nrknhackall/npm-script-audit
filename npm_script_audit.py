@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 NODE_TARGET = re.compile(
-    r"(?:^|\s)node\s+(?:'([^']+\.m?js)'|\"([^\"]+\.m?js)\"|([^\s'\";&|]+\.m?js))(?=\s|$)"
+    r"(?:^|(?<=[;&|])|\s)node\s+(?:'([^']+\.m?js)'|\"([^\"]+\.m?js)\"|([^\s'\";&|]+\.m?js))(?=\s|$|[;&|])"
 )
 SHELL_META = re.compile(r"(?:&&|\|\||[|;])")
 
