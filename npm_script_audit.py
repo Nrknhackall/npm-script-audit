@@ -7,7 +7,9 @@ import re
 import sys
 from pathlib import Path
 
-NODE_TARGET = re.compile(r"(?:^|\s)node\s+(['\"]?)([^\s'\";&|]+\.m?js)\1(?:\s|$)")
+NODE_TARGET = re.compile(
+    r"(?:^|\s)node\s+(?:'([^']+\.m?js)'|\"([^\"]+\.m?js)\"|([^\s'\";&|]+\.m?js))(?=\s|$)"
+)
 SHELL_META = re.compile(r"(?:&&|\|\||[|;])")
 
 
@@ -29,11 +31,12 @@ def audit(data: object, root: Path) -> list[dict[str, str]]:
         if SHELL_META.search(command):
             findings.append({"level": "review", "message": f"script '{name}' contains shell chaining or piping; review portability"})
         for match in NODE_TARGET.finditer(command):
-            target = (base / match.group(2)).resolve()
+            target_text = next(group for group in match.groups() if group is not None)
+            target = (base / target_text).resolve()
             if target != base and base not in target.parents:
                 findings.append({"level": "error", "message": f"script '{name}' node target escapes package directory"})
             elif not target.is_file():
-                findings.append({"level": "error", "message": f"script '{name}' node target does not exist: {match.group(2)}"})
+                findings.append({"level": "error", "message": f"script '{name}' node target does not exist: {target_text}"})
     return findings
 
 
