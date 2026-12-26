@@ -22,6 +22,16 @@ class NpmScriptAuditTests(unittest.TestCase):
         findings = audit({"scripts": {"start": "node src/missing.js"}}, Path.cwd())
         self.assertTrue(any("does not exist" in f["message"] for f in findings))
 
+    def test_node_target_after_unspaced_shell_separator_is_checked(self):
+        findings = audit({"scripts": {"build": "npm run lint&&node missing.js"}}, Path.cwd())
+        self.assertTrue(any("does not exist: missing.js" in f["message"] for f in findings))
+
+    def test_quoted_node_target_can_contain_spaces(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "build tools.js").write_text("// synthetic", encoding="utf-8")
+            self.assertEqual(audit({"scripts": {"build": 'node "build tools.js"'}}, root), [])
+
     def test_chained_shell_command_is_review_only(self):
         findings = audit({"scripts": {"build": "npm run lint && node build.js"}}, Path.cwd())
         self.assertTrue(any(f["level"] == "review" for f in findings))
