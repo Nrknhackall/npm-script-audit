@@ -14,6 +14,22 @@ class NpmScriptAuditTests(unittest.TestCase):
             (root / "build.js").write_text("// synthetic", encoding="utf-8")
             self.assertEqual(audit({"scripts": {"build": "node build.js"}}, root), [])
 
+    def test_quoted_node_target_with_spaces(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "scripts" / "build tools.mjs"
+            target.parent.mkdir()
+            target.write_text("// synthetic", encoding="utf-8")
+            for command in ('node "scripts/build tools.mjs"', "node 'scripts/build tools.mjs'"):
+                with self.subTest(command=command):
+                    self.assertEqual(audit({"scripts": {"build": command}}, root), [])
+
+    def test_missing_quoted_node_target_with_spaces(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            findings = audit({"scripts": {"build": 'node "scripts/build tools.mjs"'}}, root)
+            self.assertTrue(any("does not exist: scripts/build tools.mjs" in f["message"] for f in findings))
+
     def test_wrong_scripts_type_and_empty_command(self):
         self.assertIn("scripts must be an object", audit({"scripts": []}, Path.cwd())[0]["message"])
         self.assertTrue(any("non-empty" in f["message"] for f in audit({"scripts": {"test": " "}}, Path.cwd())))
@@ -25,12 +41,6 @@ class NpmScriptAuditTests(unittest.TestCase):
     def test_node_target_after_unspaced_shell_separator_is_checked(self):
         findings = audit({"scripts": {"build": "npm run lint&&node missing.js"}}, Path.cwd())
         self.assertTrue(any("does not exist: missing.js" in f["message"] for f in findings))
-
-    def test_quoted_node_target_can_contain_spaces(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "build tools.js").write_text("// synthetic", encoding="utf-8")
-            self.assertEqual(audit({"scripts": {"build": 'node "build tools.js"'}}, root), [])
 
     def test_chained_shell_command_is_review_only(self):
         findings = audit({"scripts": {"build": "npm run lint && node build.js"}}, Path.cwd())
