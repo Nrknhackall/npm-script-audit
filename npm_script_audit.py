@@ -8,9 +8,38 @@ import sys
 from pathlib import Path
 
 NODE_TARGET = re.compile(
-    r"(?:^|(?<=[;&|])|\s)node\s+(?:'([^']+\.m?js)'|\"([^\"]+\.m?js)\"|([^\s'\";&|]+\.m?js))(?=\s|$|[;&|])"
+    r"^\s*(?:(?:[A-Za-z_][A-Za-z0-9_]*=\S*)\s+)*node\s+"
+    r"(?:'([^']+\.m?js)'|\"([^\"]+\.m?js)\"|([^\s'\";&|]+\.m?js))(?=\s|$)"
 )
 SHELL_META = re.compile(r"(?:&&|\|\||[|;])")
+
+
+def shell_commands(command: str) -> list[str]:
+    """Split simple shell command chains without splitting quoted text."""
+    commands: list[str] = []
+    start = 0
+    quote: str | None = None
+    escaped = False
+    index = 0
+    while index < len(command):
+        char = command[index]
+        if escaped:
+            escaped = False
+        elif char == "\\" and quote != "'":
+            escaped = True
+        elif quote is not None:
+            if char == quote:
+                quote = None
+        elif char in "'\"`":
+            quote = char
+        elif char in "&;|":
+            commands.append(command[start:index])
+            if index + 1 < len(command) and command[index + 1] == char:
+                index += 1
+            start = index + 1
+        index += 1
+    commands.append(command[start:])
+    return commands
 
 
 def audit(data: object, root: Path) -> list[dict[str, str]]:
@@ -30,7 +59,10 @@ def audit(data: object, root: Path) -> list[dict[str, str]]:
             continue
         if SHELL_META.search(command):
             findings.append({"level": "review", "message": f"script '{name}' contains shell chaining or piping; review portability"})
-        for match in NODE_TARGET.finditer(command):
+        for segment in shell_commands(command):
+            match = NODE_TARGET.match(segment)
+            if match is None:
+                continue
             target_text = next(group for group in match.groups() if group is not None)
             target = (base / target_text).resolve()
             if target != base and base not in target.parents:

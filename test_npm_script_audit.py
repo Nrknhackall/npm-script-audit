@@ -42,6 +42,14 @@ class NpmScriptAuditTests(unittest.TestCase):
         findings = audit({"scripts": {"build": "npm run lint&&node missing.js"}}, Path.cwd())
         self.assertTrue(any("does not exist: missing.js" in f["message"] for f in findings))
 
+    def test_node_target_text_in_quoted_output_is_ignored(self):
+        findings = audit({"scripts": {"docs": 'echo "node missing.js"'}}, Path.cwd())
+        self.assertFalse(any(f["level"] == "error" for f in findings))
+
+    def test_quoted_shell_separator_does_not_start_node_command(self):
+        findings = audit({"scripts": {"docs": 'echo "example && node missing.js"'}}, Path.cwd())
+        self.assertFalse(any(f["level"] == "error" for f in findings))
+
     def test_chained_shell_command_is_review_only(self):
         findings = audit({"scripts": {"build": "npm run lint && node build.js"}}, Path.cwd())
         self.assertTrue(any(f["level"] == "review" for f in findings))
