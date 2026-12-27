@@ -11,7 +11,6 @@ NODE_TARGET = re.compile(
     r"^\s*(?:(?:[A-Za-z_][A-Za-z0-9_]*=\S*)\s+)*node\s+"
     r"(?:'([^']+\.m?js)'|\"([^\"]+\.m?js)\"|([^\s'\";&|]+\.m?js))(?=\s|$)"
 )
-SHELL_META = re.compile(r"(?:&&|\|\||[|;])")
 
 
 def shell_commands(command: str) -> list[str]:
@@ -57,7 +56,7 @@ def audit(data: object, root: Path) -> list[dict[str, str]]:
         if not isinstance(command, str) or not command.strip():
             findings.append({"level": "error", "message": f"script '{name}' must have a non-empty command string"})
             continue
-        if SHELL_META.search(command):
+        if len(shell_commands(command)) > 1:
             findings.append({"level": "review", "message": f"script '{name}' contains shell chaining or piping; review portability"})
         for segment in shell_commands(command):
             match = NODE_TARGET.match(segment)

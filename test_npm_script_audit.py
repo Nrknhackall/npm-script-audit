@@ -54,6 +54,17 @@ class NpmScriptAuditTests(unittest.TestCase):
         findings = audit({"scripts": {"build": "npm run lint && node build.js"}}, Path.cwd())
         self.assertTrue(any(f["level"] == "review" for f in findings))
 
+    def test_single_ampersand_shell_command_is_review_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("first.js", "second.js"):
+                (root / name).write_text("// synthetic", encoding="utf-8")
+            findings = audit({"scripts": {"build": "node first.js & node second.js"}}, root)
+            self.assertTrue(any(f["level"] == "review" for f in findings))
+
+    def test_quoted_ampersand_is_not_reported_as_shell_chaining(self):
+        self.assertEqual(audit({"scripts": {"label": "echo 'A&B'"}}, Path.cwd()), [])
+
     def test_path_escape(self):
         findings = audit({"scripts": {"run": "node ../outside.js"}}, Path("C:/synthetic/project"))
         self.assertTrue(any("escapes" in f["message"] for f in findings))
