@@ -38,6 +38,19 @@ class NpmScriptAuditTests(unittest.TestCase):
         findings = audit({"scripts": {"start": "node src/missing.js"}}, Path.cwd())
         self.assertTrue(any("does not exist" in f["message"] for f in findings))
 
+    def test_dynamic_node_targets_are_not_resolved(self):
+        commands = (
+            "node $ENTRY.js",
+            'node "${ENTRY}.js"',
+            "node $(resolve-entry).js",
+            "node %ENTRY%.js",
+            "node !ENTRY!.js",
+        )
+        for command in commands:
+            with self.subTest(command=command):
+                findings = audit({"scripts": {"build": command}}, Path.cwd())
+                self.assertFalse(any(f["level"] == "error" for f in findings))
+
     def test_node_target_after_unspaced_shell_separator_is_checked(self):
         findings = audit({"scripts": {"build": "npm run lint&&node missing.js"}}, Path.cwd())
         self.assertTrue(any("does not exist: missing.js" in f["message"] for f in findings))
