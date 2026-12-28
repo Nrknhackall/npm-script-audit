@@ -11,6 +11,9 @@ NODE_TARGET = re.compile(
     r"^\s*(?:(?:[A-Za-z_][A-Za-z0-9_]*=\S*)\s+)*node\s+"
     r"(?:'([^']+\.m?js)'|\"([^\"]+\.m?js)\"|([^\s'\";&|]+\.m?js))(?=\s|$)"
 )
+DYNAMIC_TARGET = re.compile(
+    r"\$(?:[A-Za-z_][A-Za-z0-9_]*|\{[^}]*\}|\()|`|%[A-Za-z_][A-Za-z0-9_]*%|![A-Za-z_][A-Za-z0-9_]*!"
+)
 
 
 def shell_commands(command: str) -> list[str]:
@@ -63,6 +66,10 @@ def audit(data: object, root: Path) -> list[dict[str, str]]:
             if match is None:
                 continue
             target_text = next(group for group in match.groups() if group is not None)
+            # Shell expansions cannot be resolved as package-relative files
+            # without executing the script's shell.
+            if DYNAMIC_TARGET.search(target_text):
+                continue
             target = (base / target_text).resolve()
             if target != base and base not in target.parents:
                 findings.append({"level": "error", "message": f"script '{name}' node target escapes package directory"})
